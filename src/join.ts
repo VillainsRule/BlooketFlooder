@@ -1,11 +1,17 @@
 import FormData from 'form-data';
 import WebSocket from 'ws';
 
-import createClient from '../common/createClient.js';
+import createClient from './util/createClient.js';
 
-import { green, red } from '../common/color.js';
+import { green, red } from './util/color.js';
 
-export default async (config, cfV2Res, i) => new Promise(async (cb) => {
+import type { CookieV2Response } from './util/cookieV2.js';
+
+export default async (
+    config: { pin: string, name: string, amount: number },
+    cfV2Res: CookieV2Response,
+    i: number
+) => new Promise(async (cb) => {
     const { cookies, actionKey, nextAction, nameField } = cfV2Res;
 
     const name = config.name + (i == 1 ? '' : i);
@@ -26,7 +32,7 @@ export default async (config, cfV2Res, i) => new Promise(async (cb) => {
         const playUrl = new URL('https://play.blooket.com/play?id=' + config.pin);
         const playClient = await createClient(playUrl.origin);
 
-        const xActionRedirect = await new Promise((resolve) => {
+        const xActionRedirect = await new Promise<string>((resolve) => {
             const headers = {
                 ':method': 'POST',
                 ':authority': playUrl.host,
@@ -57,7 +63,8 @@ export default async (config, cfV2Res, i) => new Promise(async (cb) => {
             req.setEncoding('utf8');
 
             req.on('data', (e) => {
-                if (e.includes('blooket.com')) resolve(e.match(/message":"(.*?)"/)[1]);
+                const m = e.match(/message":"(.*?)"/);
+                if (m) resolve(m[1]);
             });
 
             req.on('end', () => playClient.close());
@@ -65,12 +72,22 @@ export default async (config, cfV2Res, i) => new Promise(async (cb) => {
             formData.pipe(req);
         });
 
+        if (!xActionRedirect.includes('blooket.com')) {
+            console.log(red(`${name}: ${xActionRedirect}`));
+            return cb(1);
+        }
+
         if (process.env.DEBUG) console.log(`${name}: obtained x-action-redirect URL:`, xActionRedirect);
 
         let urlParts = xActionRedirect.split('/');
         let joinByIdUrl = new URL(`https://${urlParts[2]}/matchmake/joinById/${urlParts[3]}`);
 
-        const joinCreds = await new Promise(async (resolve, reject) => {
+        const joinCreds = await new Promise<{
+            sessionId: string,
+            publicAddress: string,
+            processId: string,
+            roomId: string
+        }>(async (resolve, reject) => {
             const joinByClient = await createClient(joinByIdUrl.origin);
 
             const headers = {
@@ -118,7 +135,7 @@ export default async (config, cfV2Res, i) => new Promise(async (cb) => {
 
         if (!joinCreds.sessionId) throw joinCreds;
 
-        new WebSocket(`wss://${joinCreds.room.publicAddress}/${joinCreds.room.processId}/${joinCreds.room.roomId}?sessionId=${joinCreds.sessionId}`, {
+        new WebSocket(`wss://${joinCreds.publicAddress}/${joinCreds.processId}/${joinCreds.roomId}?sessionId=${joinCreds.sessionId}`, {
             headers: {
                 'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
                 'Accept-Encoding': 'gzip, deflate, br, zstd',
@@ -144,7 +161,7 @@ export default async (config, cfV2Res, i) => new Promise(async (cb) => {
         cb(2);
     } catch (err) {
         console.log(red(`${name}: failed to join :(`));
-        if (process.env.DEBUG) console.error(err);
+        console.error(err);
         cb(1);
     };
 });

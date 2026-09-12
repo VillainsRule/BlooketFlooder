@@ -1,8 +1,13 @@
 import createClient from './createClient.js';
 
-const cookieV2 = (inputUrl, type) => new Promise(async (resolve) => {
-    const isBeta = type === 'beta';
+export interface CookieV2Response {
+    cookies: string;
+    actionKey: string;
+    nextAction: string;
+    nameField: string;
+}
 
+const cookieV2 = (inputUrl: string): Promise<CookieV2Response> => new Promise<CookieV2Response>(async (resolve) => {
     const url = new URL(inputUrl);
     const client = await createClient(url.origin);
 
@@ -28,45 +33,32 @@ const cookieV2 = (inputUrl, type) => new Promise(async (resolve) => {
 
     const req = client.request(headers);
 
-    // we going to the mental hospital with this one 💯 🙏 😭
-
     let cookies = '';
     let actionKey = '';
     let nextAction = '';
     let nameField = '';
-    let redirectUrl = '';
-    let allData = '';
 
     req.on('response', (headers) => {
         if (headers['set-cookie']) {
             if (process.env.DEBUG) console.log('cookieV2 response headers received', headers['set-cookie']);
             cookies = headers['set-cookie'].map((cookie) => cookie.split(';')[0]).join('; ');
             if (cookies && process.env.DEBUG) console.log('[debug] cookiev2', cookies);
-            if (cookies && ((isBeta && actionKey && nextAction && nameField) || (!isBeta && (redirectUrl || type === 'legacy2' || (type === 'legacy1' && allData.includes('Join a Game')))))) resolve({ cookies, actionKey, nextAction, nameField });
+            if (cookies && actionKey && nextAction && nameField) resolve({ cookies, actionKey, nextAction, nameField });
         } else throw new Error('so it probably broke open a github issue =D');
     });
 
     req.setEncoding('utf8');
     req.on('data', (d) => {
-        if (isBeta) {
-            if (d.includes('play/landing?t=')) resolve({ incorrectType: true });
+        actionKey = d.match(/<input type="hidden" name="\$ACTION_KEY" value="(.*?)"/)?.[1];
+        nextAction = d.match(/<input type="hidden" name="\$ACTION_1:0" value="\{&quot;id&quot;:&quot;(.*?)&quot;,&quot;bound&quot;:&quot;\$@1&quot;\}"/)?.[1];
+        nameField = d.match(/maxLength="15" [A-z\s"=]+ name="(.*?)"/)?.[1];
 
-            actionKey = d.match(/<input type="hidden" name="\$ACTION_KEY" value="(.*?)"/)?.[1];
-            nextAction = d.match(/<input type="hidden" name="\$ACTION_1:0" value="\{&quot;id&quot;:&quot;(.*?)&quot;,&quot;bound&quot;:&quot;\$@1&quot;\}"/)?.[1];
-            nameField = d.match(/maxLength="15" [A-z\s"=]+ name="(.*?)"/)?.[1];
+        if ((actionKey || nextAction || nameField) && process.env.DEBUG) console.log('[debug] cookiev2', { actionKey, nextAction, nameField });
 
-            if ((actionKey || nextAction || nameField) && process.env.DEBUG) console.log('[debug] cookiev2', { actionKey, nextAction, nameField });
-
-            if (cookies && actionKey && nextAction && nameField) resolve({ cookies, actionKey, nextAction, nameField });
-        } else {
-            redirectUrl = d.match(/NEXT_REDIRECT;replace;(.*?);/)?.[1];
-            if (cookies && (redirectUrl || type === 'legacy2')) resolve({ cookies, redirectUrl });
-        }
+        if (cookies && actionKey && nextAction && nameField) resolve({ cookies, actionKey, nextAction, nameField });
     });
 
-    req.on('end', () => {
-        client.close();
-    });
+    req.on('end', () => client.close());
     req.end();
 });
 

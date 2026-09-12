@@ -1,29 +1,38 @@
-import enquirer from 'enquirer';
+import Enquirer from 'enquirer';
 
-import cookieV2 from '../common/cookieV2.js';
+import cookieV2 from './util/cookieV2.js';
 import join from './join.js';
 
-import { red } from '../common/color.js';
+import { bold, orange, purple, red, yellow } from './util/color.js';
 
-const config = await enquirer.prompt([
+console.log(bold(yellow('BlooketFlooder')));
+
+if (typeof Bun === 'undefined') {
+    console.error(red('❌ this script requires bun (https://bun.sh) to bypass cloudflare antibot'));
+    process.exit(1);
+}
+
+console.log(purple('✨ feat. cloudflare bypass\n'));
+
+if (!process.env.PROXY) console.log(orange('⚠️ use a proxy for faster botting! see the README for more info\n'));
+
+const e = new Enquirer();
+
+e.on('cancel', () => process.exit(0));
+
+const config = await e.prompt([
     { type: 'input', name: 'pin', message: 'Game Pin' },
     { type: 'input', name: 'name', message: 'Bot Name' },
     { type: 'input', name: 'amount', message: 'Bot Amount' }
-]);
+]) as { pin: string, name: string, amount: number };
 
-console.log('\n');
+console.log('');
 
 let success = 0;
 let fail = 0;
 
-const cfV2Res = await cookieV2('https://play.blooket.com/play?id=' + config.pin, 'beta');
+const cfV2Res = await cookieV2('https://play.blooket.com/play?id=' + config.pin);
 if (process.env.DEBUG) console.log(`obtained cfV2Res.`, cfV2Res);
-
-if (cfV2Res.incorrectType) {
-    console.log(red('This game mode has not been rewritten and should NOT be botted using "bun beta".'));
-    console.log(red('Please run "bun legacy" to use the legacy botting method instead.'));
-    process.exit(0);
-}
 
 for (let i = 1; i <= config.amount; i++) {
     join(config, cfV2Res, i).then((result) => {

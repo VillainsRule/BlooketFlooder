@@ -24,9 +24,8 @@
 
 <br>
 
-## bug reports
-use the [issues](https://github.com/VillainsRule/BlooketFlooder/issues) tab.<br>
-it is helpful to assume that you are always the issue rather than an anticheat.<br>
+## not working?
+report [issues](https://github.com/VillainsRule/BlooketFlooder/issues) over in that tab.<br>
 please try to explain as much as possible, preferably with a couple screenshots.
 
 <br><br>

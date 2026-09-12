@@ -2,13 +2,13 @@ import http2 from 'node:http2';
 import net from 'node:net';
 import tls from 'node:tls';
 
-const createProxyTunnel = (origin) => {
+const createProxyTunnel = (origin: string): Promise<tls.TLSSocket> => {
     return new Promise((resolve, reject) => {
-        const proxyUrl = new URL(process.env.PROXY);
+        const proxyUrl = new URL(process.env.PROXY!);
         const targetUrl = new URL(origin);
         const isHttpsProxy = proxyUrl.protocol === 'https:';
 
-        const createProxySocket = () => {
+        const createProxySocket = (): net.Socket | tls.TLSSocket => {
             if (isHttpsProxy) {
                 return tls.connect({
                     host: proxyUrl.hostname,
@@ -45,7 +45,7 @@ const createProxyTunnel = (origin) => {
         });
 
         let responseData = '';
-        const onData = (data) => {
+        const onData = (data: any) => {
             responseData += data.toString();
 
             if (responseData.includes('\r\n\r\n')) {
@@ -69,7 +69,7 @@ const createProxyTunnel = (origin) => {
                         resolve(tlsSocket);
                     });
 
-                    tlsSocket.on('error', (err) => {
+                    tlsSocket.on('error', (err: Error) => {
                         console.error('TLS error:', err);
                         reject(err);
                     });
@@ -89,8 +89,27 @@ const createProxyTunnel = (origin) => {
     });
 };
 
-const createClient = async (origin) => {
-    if (!process.env.PROXY) return http2.connect(origin);
+const createDirectSocket = (origin: string): Promise<tls.TLSSocket> => {
+    return new Promise((resolve, reject) => {
+        const targetUrl = new URL(origin);
+        const socket = tls.connect({
+            host: targetUrl.hostname,
+            port: parseInt(targetUrl.port) || 443,
+            servername: targetUrl.hostname,
+            rejectUnauthorized: false,
+            ALPNProtocols: ['h2'],
+        });
+
+        socket.on('secureConnect', () => resolve(socket));
+        socket.on('error', reject);
+    });
+};
+
+const createClient = async (origin: string) => {
+    if (!process.env.PROXY) {
+        const socket = await createDirectSocket(origin);
+        return http2.connect(origin, { createConnection: () => socket });
+    }
 
     try {
         const socket = await createProxyTunnel(origin);

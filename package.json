@@ -1,14 +1,15 @@
 {
     "name": "blooketflooder",
-    "main": "src/index.js",
+    "main": "src/index.ts",
     "type": "module",
-    "scripts": {
-        "legacy": "bun src/legacy/index.ts",
-        "beta": "bun src/beta/index.ts"
-    },
     "dependencies": {
         "enquirer": "^2.4.1",
         "form-data": "^4.0.4",
         "ws": "^8.18.1"
+    },
+    "devDependencies": {
+        "@types/bun": "^1.4.2",
+        "@types/ws": "^8.18.1",
+        "typescript": "6"
     }
 }
