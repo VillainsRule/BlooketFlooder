@@ -27,10 +27,18 @@ export default async (
         formData.append('1_$ACTION_KEY', actionKey);
         formData.append('1_' + nameField, name);
         formData.append('1_joinCode', config.pin);
+        formData.append('_1_$ACTION_REF_1', '');
+        formData.append('_1_$ACTION_1:0', JSON.stringify({ id: nextAction, bound: '$@1' }));
+        formData.append('_1_$ACTION_1:1', JSON.stringify([{ status: 'UNSET', message: '', fieldErrors: {} }]));
+        formData.append('_1_$ACTION_KEY', actionKey);
+        formData.append('_1_' + nameField, name);
+        formData.append('_1_joinCode', config.pin);
         formData.append('0', JSON.stringify([{ status: 'UNSET', message: '', fieldErrors: {} }, '$K1']));
 
         const playUrl = new URL('https://play.blooket.com/play?id=' + config.pin);
         const playClient = await createClient(playUrl.origin);
+
+        if (process.env.DEBUG) console.log(`${name}: sending POST request to ${playUrl.href}...`);
 
         const xActionRedirect = await new Promise<string>((resolve) => {
             const headers = {
@@ -63,7 +71,7 @@ export default async (
             req.setEncoding('utf8');
 
             req.on('data', (e) => {
-                const m = e.match(/message":"(.*?)"/);
+                const m = e.toString().match(/message":"(.*?)"/);
                 if (m) resolve(m[1]);
             });
 
@@ -73,7 +81,7 @@ export default async (
         });
 
         if (!xActionRedirect.includes('blooket.com')) {
-            console.log(red(`${name}: ${xActionRedirect}`));
+            console.log(red(`${name}: xActionRedirect missing blooket.com ${xActionRedirect}`));
             return cb(1);
         }
 

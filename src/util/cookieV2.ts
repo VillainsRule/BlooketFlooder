@@ -7,7 +7,7 @@ export interface CookieV2Response {
     nameField: string;
 }
 
-const cookieV2 = (inputUrl: string): Promise<CookieV2Response> => new Promise<CookieV2Response>(async (resolve) => {
+const cookieV2 = async (inputUrl: string): Promise<CookieV2Response> => {
     const url = new URL(inputUrl);
     const client = await createClient(url.origin);
 
@@ -31,35 +31,37 @@ const cookieV2 = (inputUrl: string): Promise<CookieV2Response> => new Promise<Co
         'priority': 'u=0, i'
     };
 
-    const req = client.request(headers);
+    try {
+        return await new Promise<CookieV2Response>((resolve, reject) => {
+            const req = client.request(headers);
+            let cookies = '';
+            let body = '';
 
-    let cookies = '';
-    let actionKey = '';
-    let nextAction = '';
-    let nameField = '';
+            req.on('response', (responseHeaders) => {
+                cookies = responseHeaders['set-cookie']?.map((cookie) => cookie.split(';')[0]).join('; ') ?? '';
+                if (process.env.DEBUG) console.log('[debug] cookiev2', cookies);
+            });
 
-    req.on('response', (headers) => {
-        if (headers['set-cookie']) {
-            if (process.env.DEBUG) console.log('cookieV2 response headers received', headers['set-cookie']);
-            cookies = headers['set-cookie'].map((cookie) => cookie.split(';')[0]).join('; ');
-            if (cookies && process.env.DEBUG) console.log('[debug] cookiev2', cookies);
-            if (cookies && actionKey && nextAction && nameField) resolve({ cookies, actionKey, nextAction, nameField });
-        } else throw new Error('so it probably broke open a github issue =D');
-    });
+            req.setEncoding('utf8');
+            req.on('data', (chunk) => body += chunk);
+            req.on('error', reject);
 
-    req.setEncoding('utf8');
-    req.on('data', (d) => {
-        actionKey = d.match(/<input type="hidden" name="\$ACTION_KEY" value="(.*?)"/)?.[1];
-        nextAction = d.match(/<input type="hidden" name="\$ACTION_1:0" value="\{&quot;id&quot;:&quot;(.*?)&quot;,&quot;bound&quot;:&quot;\$@1&quot;\}"/)?.[1];
-        nameField = d.match(/maxLength="15" [A-z\s"=]+ name="(.*?)"/)?.[1];
+            req.on('end', () => {
+                const actionKey = body.match(/<input type="hidden" name="\$ACTION_KEY" value="(.*?)"/)?.[1];
+                const nextAction = body.match(/<input type="hidden" name="\$ACTION_1:0" value="\{&quot;id&quot;:&quot;(.*?)&quot;,&quot;bound&quot;:&quot;\$@1&quot;\}"/)?.[1];
+                const nameField = body.match(/maxLength="15" [A-Za-z\s"=]+ name="(.*?)"/)?.[1];
 
-        if ((actionKey || nextAction || nameField) && process.env.DEBUG) console.log('[debug] cookiev2', { actionKey, nextAction, nameField });
+                if (process.env.DEBUG) console.log('[debug] cookiev2', { actionKey, nextAction, nameField });
 
-        if (cookies && actionKey && nextAction && nameField) resolve({ cookies, actionKey, nextAction, nameField });
-    });
+                if (cookies && actionKey && nextAction && nameField) resolve({ cookies, actionKey, nextAction, nameField });
+                else reject(new Error('so it probably broke open a github issue =D'));
+            });
 
-    req.on('end', () => client.close());
-    req.end();
-});
+            req.end();
+        });
+    } finally {
+        client.close();
+    }
+};
 
 export default cookieV2;
