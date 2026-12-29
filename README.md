@@ -1,3 +1,8 @@
+> [!NOTE]
+> this project has been archived and will not be further updated
+
+<br><br>
+
 <div align="center">
     <h1>BlooketFlooderX ✨</h1>
     <h3>the released cloudflare-bypassing blooket botter</h3>
@@ -29,4 +34,4 @@ report [issues](https://github.com/VillainsRule/BlooketFlooder/issues) over in t
 please try to explain as much as possible, preferably with a couple screenshots.
 
 <br><br>
-<h5 align="center">made with :trollface: by VillainsRule</h5>
+<h5 align="center">made with ❤️</h5>
