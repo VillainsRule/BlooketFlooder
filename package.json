@@ -3,8 +3,8 @@
     "main": "src/index.ts",
     "type": "module",
     "dependencies": {
-        "enquirer": "^2.4.1",
         "form-data": "^4.0.4",
+        "vvtui": "^1.0.0",
         "ws": "^8.18.1"
     },
     "devDependencies": {

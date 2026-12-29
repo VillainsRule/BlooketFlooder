@@ -8,13 +8,14 @@ import { green, red } from './util/color.js';
 import type { CookieV2Response } from './util/cookieV2.js';
 
 export default async (
-    config: { pin: string, name: string, amount: number },
+    pin: string,
+    rawName: string,
     cfV2Res: CookieV2Response,
     i: number
 ) => new Promise(async (cb) => {
     const { cookies, actionKey, nextAction, nameField } = cfV2Res;
 
-    const name = config.name + (i == 1 ? '' : i);
+    const name = rawName + (i == 1 ? '' : i);
 
     try {
         if (process.env.DEBUG) console.log(`${name}: obtained cookies and actionKey. starting join.js...`);
@@ -26,16 +27,16 @@ export default async (
         formData.append('1_$ACTION_1:1', JSON.stringify([{ status: 'UNSET', message: '', fieldErrors: {} }]));
         formData.append('1_$ACTION_KEY', actionKey);
         formData.append('1_' + nameField, name);
-        formData.append('1_joinCode', config.pin);
+        formData.append('1_joinCode', pin);
         formData.append('_1_$ACTION_REF_1', '');
         formData.append('_1_$ACTION_1:0', JSON.stringify({ id: nextAction, bound: '$@1' }));
         formData.append('_1_$ACTION_1:1', JSON.stringify([{ status: 'UNSET', message: '', fieldErrors: {} }]));
         formData.append('_1_$ACTION_KEY', actionKey);
         formData.append('_1_' + nameField, name);
-        formData.append('_1_joinCode', config.pin);
+        formData.append('_1_joinCode', pin);
         formData.append('0', JSON.stringify([{ status: 'UNSET', message: '', fieldErrors: {} }, '$K1']));
 
-        const playUrl = new URL('https://play.blooket.com/play?id=' + config.pin);
+        const playUrl = new URL('https://play.blooket.com/play?id=' + pin);
         const playClient = await createClient(playUrl.origin);
 
         if (process.env.DEBUG) console.log(`${name}: sending POST request to ${playUrl.href}...`);
